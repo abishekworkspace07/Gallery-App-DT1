@@ -1,15 +1,24 @@
 package com.example.gallery_dt1
 
-import android.media.Image
+import android.content.ContentValues
+import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +34,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -36,7 +44,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,24 +51,29 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.paint
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.gallery_dt1.textFont
+import coil3.compose.rememberAsyncImagePainter
+import kotlinx.coroutines.launch
 
 
 val textFont = FontFamily(Font(R.font.thebombsound_regular))
@@ -304,8 +316,18 @@ fun GalleryEdit(grid: Int,  goHome :() -> Unit) {
         R.drawable.img6,
         R.drawable.img7
     )
-
-
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val imageLayer = rememberGraphicsLayer()
+    val captureImage = Modifier
+        .clipToBounds()
+        .drawWithContent {
+            imageLayer.record {
+                this@drawWithContent.drawContent()
+            }
+            drawLayer(imageLayer)
+        }
+    Log.d("TEST","HI")
 
     Box(
         modifier = Modifier
@@ -339,24 +361,27 @@ fun GalleryEdit(grid: Int,  goHome :() -> Unit) {
                 2 -> {
                     TwoImage(spacing = spacing,
                         images = images,
-                        radius = radius)
+                        radius = radius,
+                        modifier = captureImage)
                 }
                 3 -> {
                     ThreeImage(spacing = spacing,
                         images = images,
-                        radius = radius)
+                        radius = radius,
+                        modifier = captureImage)
                 }
                 4 -> {
                     FourImage(spacing = spacing,
                         images = images,
-                        radius = radius)
+                        radius = radius,
+                        modifier = captureImage)
                 }
                 5 -> {
                     FiveImage(
                         spacing = spacing,
                         images = images,
-                        radius = radius
-                    )
+                        radius = radius,
+                        modifier = captureImage)
                 }
             }
             Spacer(modifier = Modifier.height(30.dp))
@@ -429,7 +454,11 @@ fun GalleryEdit(grid: Int,  goHome :() -> Unit) {
                         containerColor = Color.Black, // Background color
                         contentColor = Color.White    // Text/Icon color
                     ),
-                    onClick = { }
+                    onClick = {coroutineScope.launch {
+                        // Captures everything computed inside the passed down modifier boundaries
+                        val bitmap = imageLayer.toImageBitmap().asAndroidBitmap()
+                        saveBitmapToGallery(context, bitmap)
+                    }}
                 ) {
                     Text(
                         fontFamily = textFont,
@@ -449,6 +478,7 @@ fun ImageView(
     //onClick : () -> Unit,
     images : List<Int>
     ) {
+    var imguri by remember { mutableStateOf<Uri?>(null) }
     var img by remember {mutableIntStateOf(image)}
     var pick by remember {mutableStateOf(false)}
     var scale by remember { mutableFloatStateOf(1f) }
@@ -456,6 +486,17 @@ fun ImageView(
     var moveX by remember { mutableFloatStateOf(0f) }
     var moveY by remember { mutableFloatStateOf(0f) }
 
+    val pickMedia = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ){ uri ->
+        // This callback runs when the user selects an image
+        if (uri != null) {
+            imguri = uri
+            pick = false
+        }
+    }
+
+    val src: Any = if (imguri != null) imguri!! else img
 
     Box(
         modifier = modifier
@@ -467,8 +508,8 @@ fun ImageView(
     ) {
 
         Image(
-            painter = painterResource(
-                img
+            painter = rememberAsyncImagePainter(
+                src
             ),
             contentDescription = null,
             modifier = Modifier
@@ -500,23 +541,43 @@ fun ImageView(
             },
             confirmButton = { },
             text = {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(3)
-                ) {
-                    items(images){ imageRes ->
-                        Image(
-                            painter = painterResource(imageRes),
+                androidx.compose.foundation.layout.Column {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(3)
+                    ) {
+                        items(images) { imageRes ->
+                            Image(
+                                painter = painterResource(imageRes),
 
-                            contentDescription = null,
+                                contentDescription = null,
 
-                            modifier = Modifier
-                                .size(100.dp)
-                                .padding(4.dp)
-                                .clickable {
-                                    img = imageRes
-                                    pick = false
-                                },
-                            contentScale = ContentScale.Crop
+                                modifier = Modifier
+                                    .size(100.dp)
+                                    .padding(4.dp)
+                                    .clickable {
+                                        img = imageRes
+                                        pick = false
+                                    },
+                                contentScale = ContentScale.Crop
+                            )
+                        }
+                    }
+                    Button(
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.Black, // Background color
+                            contentColor = Color.White    // Text/Icon color
+                        ),
+                        onClick = {
+                            pickMedia.launch(
+                                PickVisualMediaRequest(
+                                    ActivityResultContracts.PickVisualMedia.ImageOnly
+                                )
+                            )
+                        })
+                    {
+                        Text(
+                            text = "Import from Gallery",
+                            fontFamily = textFont
                         )
                     }
                 }
@@ -527,7 +588,8 @@ fun ImageView(
 @Composable
 fun TwoImage(spacing: Float,
              radius: Float,
-             images: List<Int>){
+             images: List<Int>,
+             modifier: Modifier = Modifier){
 
     var leftImage by remember {
         mutableIntStateOf(0)
@@ -538,7 +600,7 @@ fun TwoImage(spacing: Float,
     }
     
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(350.dp)
             .clip(
@@ -574,7 +636,8 @@ fun TwoImage(spacing: Float,
 @Composable
 fun ThreeImage(spacing: Float,
                radius: Float,
-               images: List<Int>){
+               images: List<Int>,
+               modifier: Modifier= Modifier){
 
     var leftImage by remember {
         mutableIntStateOf(0)
@@ -587,7 +650,7 @@ fun ThreeImage(spacing: Float,
     }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(350.dp)
             .clip(
@@ -633,7 +696,8 @@ fun ThreeImage(spacing: Float,
 @Composable
 fun FourImage(spacing: Float,
               radius: Float,
-              images: List<Int>){
+              images: List<Int>,
+              modifier: Modifier= Modifier){
     var luImage by remember {
         mutableIntStateOf(0)
     }
@@ -648,7 +712,7 @@ fun FourImage(spacing: Float,
     }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(350.dp)
             .clip(
@@ -707,7 +771,8 @@ fun FourImage(spacing: Float,
 @Composable
 fun FiveImage(spacing: Float,
               radius: Float,
-              images: List<Int>){
+              images: List<Int>,
+              modifier: Modifier= Modifier){
     var luImage by remember {
         mutableIntStateOf(0)
     }
@@ -725,7 +790,7 @@ fun FiveImage(spacing: Float,
     }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(350.dp)
             .clip(
@@ -785,4 +850,40 @@ fun FiveImage(spacing: Float,
             }
         }
     }
+}
+
+fun saveBitmapToGallery(
+    context: Context,
+    bitmap: Bitmap
+) : Uri
+{
+    //Log.d("TEST","Entered Export zone")
+    var imgURI : Uri
+    val contentValues = ContentValues()
+    contentValues.put(MediaStore.Images.Media.DISPLAY_NAME,"Collage_${System.currentTimeMillis()}.png")
+    contentValues.put(MediaStore.Images.Media.MIME_TYPE,"image/png")
+    if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q){
+        imgURI = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        contentValues.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/AndroidApps")
+        contentValues.put(MediaStore.Images.Media.IS_PENDING,1)
+    }
+    else{
+        imgURI = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+    }
+
+    imgURI = context.contentResolver.insert(imgURI,contentValues)!!
+
+    val opStream = context.contentResolver.openOutputStream(imgURI)
+    if(opStream != null){
+        bitmap.compress(Bitmap.CompressFormat.PNG,100,opStream)
+    }
+    opStream?.close()
+
+    if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q){
+        contentValues.clear()
+        contentValues.put(MediaStore.Images.Media.IS_PENDING,0)
+        context.contentResolver.update(imgURI,contentValues,null,null)
+    }
+    Toast.makeText(context, "Saved to Gallery!", Toast.LENGTH_SHORT).show()
+    return imgURI
 }
