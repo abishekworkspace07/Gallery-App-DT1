@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,7 +35,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.AlertDialog
@@ -163,6 +166,7 @@ fun GalleryHome(selectLayout :(Int) -> Unit, goHome :() -> Unit) {
                     Color.Black
                 )
         ) {
+            Spacer(modifier = Modifier.height(16.dp))
             Title(
                 goHome = goHome,
                 iconshow = false
@@ -186,6 +190,7 @@ fun GalleryHome(selectLayout :(Int) -> Unit, goHome :() -> Unit) {
 @Composable
 fun GridBox(type : Int, previewimage: Int,onClick: () -> Unit){
     Column {
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -209,6 +214,7 @@ fun GridBox(type : Int, previewimage: Int,onClick: () -> Unit){
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .aspectRatio(1f)
                 .background(
                     Color.LightGray,
                     RoundedCornerShape(20.dp)
@@ -220,10 +226,12 @@ fun GridBox(type : Int, previewimage: Int,onClick: () -> Unit){
             Image(
                 painter = painterResource(previewimage),
                 contentDescription = null,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
                     .clip(
                         RoundedCornerShape(20.dp)
-                    )
+                    ),
+                contentScale = ContentScale.Fit
             )
         }
     }
@@ -264,34 +272,7 @@ fun GridView(onSelect: (Int) -> Unit) {
                 previewimage = R.drawable.grid5)
         }
     }
-/*
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        GridBox(2, onClick = {
-            onSelect(2)
-        })
 
-        GridBox(3, onClick = {
-            onSelect(3)
-        })
-    }
-
-    Spacer(modifier = Modifier.height(16.dp))
-
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        GridBox(4, onClick = {
-            onSelect(4)
-        })
-
-        GridBox(5, onClick = {
-            onSelect(5)
-        })
-    }
-*/
 
 }
 
@@ -333,12 +314,17 @@ fun GalleryEdit(grid: Int,  goHome :() -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
+            .verticalScroll(
+                rememberScrollState()
+            )
     ) {
 
         Column(
             modifier = Modifier
                 .padding(16.dp)
+
         ) {
+            Spacer(modifier = Modifier.height(16.dp))
 
             Title(
                 goHome = goHome,
@@ -462,7 +448,7 @@ fun GalleryEdit(grid: Int,  goHome :() -> Unit) {
                 ) {
                     Text(
                         fontFamily = textFont,
-                        text = "EXPORT",
+                        text = "SAVE",
                         fontSize = 30.sp
                     )
                 }
@@ -602,7 +588,7 @@ fun TwoImage(spacing: Float,
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(350.dp)
+            .aspectRatio(1f)
             .clip(
                 RoundedCornerShape(radius.dp)
             )
@@ -611,7 +597,7 @@ fun TwoImage(spacing: Float,
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(350.dp),
+                .aspectRatio(1f),
 
             horizontalArrangement =
                 Arrangement.spacedBy(spacing.dp)
@@ -652,7 +638,7 @@ fun ThreeImage(spacing: Float,
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(350.dp)
+            .aspectRatio(1f)
             .clip(
                 RoundedCornerShape(radius.dp)
             )
@@ -660,20 +646,23 @@ fun ThreeImage(spacing: Float,
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(350.dp),
+                .fillMaxSize(),
 
             horizontalArrangement =
                 Arrangement.spacedBy(spacing.dp)
         ) {
             ImageView(
                 image = images[leftImage],
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
                 images = images
             )
 
             Column(
-                modifier=Modifier.weight(1f)
+                modifier=Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             ) {
 
                 ImageView(
@@ -714,7 +703,7 @@ fun FourImage(spacing: Float,
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(350.dp)
+            .aspectRatio(1f)
             .clip(
                 RoundedCornerShape(radius.dp)
             )
@@ -723,8 +712,8 @@ fun FourImage(spacing: Float,
         Column() {
             Row(
                 modifier = Modifier
-                    .height(175.dp)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .weight(1f),
 
                 horizontalArrangement =
                     Arrangement.spacedBy(spacing.dp)
@@ -747,7 +736,7 @@ fun FourImage(spacing: Float,
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(175.dp),
+                    .weight(1f),
 
                 horizontalArrangement =
                     Arrangement.spacedBy(spacing.dp)
@@ -792,7 +781,7 @@ fun FiveImage(spacing: Float,
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(350.dp)
+            .aspectRatio(1f)
             .clip(
                 RoundedCornerShape(radius.dp)
             )
@@ -800,14 +789,15 @@ fun FiveImage(spacing: Float,
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(350.dp),
+                .fillMaxSize(),
 
             horizontalArrangement =
                 Arrangement.spacedBy(spacing.dp)
         ) {
             Column(
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             ) {
                 ImageView(
                     image = images[luImage],
@@ -832,7 +822,9 @@ fun FiveImage(spacing: Float,
             }
 
             Column(
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             ) {
                 ImageView(
                     image = images[ruImage],
